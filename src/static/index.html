@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transformer Next-Token Prediction Playground</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.55rem; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.05rem; color: #e2e8f0; }
+    textarea {
+      width: 100%;
+      min-height: 105px;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.98rem;
+      line-height: 1.5;
+      resize: vertical;
+      font-family: inherit;
+    }
+    textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+    .pill {
+      background: var(--accent-soft);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .pill:hover { background: rgba(59, 130, 246, 0.28); }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .control label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.83rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .control input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    button.primary {
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 9px;
+      padding: 9px 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 9px;
+      padding: 9px 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button:hover { filter: brightness(1.08); }
+    .output-box {
+      margin-top: 14px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 12px;
+      min-height: 76px;
+      white-space: pre-wrap;
+      line-height: 1.55;
+      font-size: 0.95rem;
+    }
+    .new-text { color: #34d399; }
+    .prob-row {
+      display: grid;
+      grid-template-columns: 110px 1fr 56px;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 9px;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 7px;
+    }
+    .prob-row:hover { background: rgba(255, 255, 255, 0.04); }
+    .tok-label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85rem;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 3px 7px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .bar-track {
+      height: 12px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #2563eb, #38bdf8);
+      border-radius: 999px;
+    }
+    .pct { text-align: right; font-size: 0.82rem; color: #cbd5e1; }
+    .attn-controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    select {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 4px 8px;
+    }
+    .heatmap-wrap { overflow-x: auto; margin-top: 8px; }
+    table.heatmap { border-collapse: collapse; font-size: 0.72rem; }
+    table.heatmap th, table.heatmap td {
+      min-width: 30px;
+      height: 26px;
+      text-align: center;
+      border: 1px solid #0b1120;
+      padding: 2px 4px;
+    }
+    table.heatmap th {
+      color: #cbd5e1;
+      font-family: ui-monospace, monospace;
+      font-weight: 500;
+      max-width: 68px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .hint { font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Transformer Next-Token Prediction Playground</h1>
+        <div class="subtitle">Decoder-only GPT-style Transformer built from scratch in PyTorch</div>
+      </div>
+      <div class="badges" id="modelBadges"></div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Prompt & Autoregressive Generation</h2>
+        <textarea id="promptInput">The transformer uses self-attention to</textarea>
+        <div class="presets">
+          <button class="pill" data-prompt="The transformer uses self-attention to">Self-attention</button>
+          <button class="pill" data-prompt="During training, cross-entropy loss">Cross-entropy</button>
+          <button class="pill" data-prompt="Question: What is next token prediction in a transformer?&#10;Answer:">Q&amp;A prompt</button>
+          <button class="pill" data-prompt="Masked self-attention ensures that">Causal masking</button>
+        </div>
+
+        <div class="controls">
+          <div class="control">
+            <label>Temperature <span id="tempVal">0.80</span></label>
+            <input id="tempSlider" type="range" min="0.1" max="1.8" step="0.05" value="0.8" />
+          </div>
+          <div class="control">
+            <label>Top-K <span id="topkVal">20</span></label>
+            <input id="topkSlider" type="range" min="1" max="50" step="1" value="20" />
+          </div>
+          <div class="control">
+            <label>Top-P (Nucleus) <span id="toppVal">0.95</span></label>
+            <input id="toppSlider" type="range" min="0.1" max="1.0" step="0.05" value="0.95" />
+          </div>
+          <div class="control">
+            <label>Max New Tokens <span id="maxTokVal">40</span></label>
+            <input id="maxTokSlider" type="range" min="5" max="100" step="5" value="40" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="primary" id="predictBtn">Inspect Next Token</button>
+          <button class="secondary" id="stepBtn">+ Append Top Token</button>
+          <button class="secondary" id="generateBtn">Generate Continuation</button>
+        </div>
+
+        <div class="output-box" id="generatedOutput">
+          <span style="color: var(--muted)">Click "Generate Continuation" to sample tokens autoregressively.</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Top-8 Next-Token Probabilities</h2>
+        <div id="probsList"></div>
+        <div class="hint">Tip: Click any candidate token row above to append it to your prompt!</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top: 18px;">
+      <h2>Causal Self-Attention Heatmap (Lower-Triangular Mask)</h2>
+      <div class="attn-controls">
+        <label>Layer: <select id="layerSelect"></select></label>
+        <label>Head: <select id="headSelect"></select></label>
+        <span>Rows = query token, Columns = attended key token</span>
+      </div>
+      <div class="heatmap-wrap" id="heatmapWrap"></div>
+    </div>
+  </div>
+
+  <script>
+    const promptInput = document.getElementById("promptInput");
+    const tempSlider = document.getElementById("tempSlider");
+    const topkSlider = document.getElementById("topkSlider");
+    const toppSlider = document.getElementById("toppSlider");
+    const maxTokSlider = document.getElementById("maxTokSlider");
+    const layerSelect = document.getElementById("layerSelect");
+    const headSelect = document.getElementById("headSelect");
+
+    function bindSlider(slider, labelId, decimals = 0) {
+      const label = document.getElementById(labelId);
+      const update = () => {
+        label.textContent = decimals ? Number(slider.value).toFixed(decimals) : slider.value;
+      };
+      slider.addEventListener("input", update);
+      update();
+    }
+    bindSlider(tempSlider, "tempVal", 2);
+    bindSlider(topkSlider, "topkVal", 0);
+    bindSlider(toppSlider, "toppVal", 2);
+    bindSlider(maxTokSlider, "maxTokVal", 0);
+
+    document.querySelectorAll(".pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        promptInput.value = btn.dataset.prompt;
+        inspectNextToken();
+      });
+    });
+
+    let lastCandidates = [];
+
+    async function loadInfo() {
+      const res = await fetch("/api/info");
+      const info = await res.json();
+      const badges = document.getElementById("modelBadges");
+      const items = [
+        `Params: ${info.parameter_count.toLocaleString()}`,
+        `Layers: ${info.model_config.n_layer} | Heads: ${info.model_config.n_head}`,
+        `Embd: ${info.model_config.n_embd} | Context: ${info.model_config.block_size}`,
+        `Vocab: ${info.model_config.vocab_size}`,
+      ];
+      if (info.best_val_loss !== null && info.best_val_loss !== undefined) {
+        items.push(`Best Val PPL: ${Math.exp(info.best_val_loss).toFixed(2)}`);
+      }
+      badges.innerHTML = items.map((t) => `<span class="badge">${t}</span>`).join("");
+
+      layerSelect.innerHTML = Array.from({ length: info.model_config.n_layer }, (_, i) =>
+        `<option value="${i}">Layer ${i}</option>`
+      ).join("");
+      headSelect.innerHTML = Array.from({ length: info.model_config.n_head }, (_, i) =>
+        `<option value="${i}">Head ${i}</option>`
+      ).join("");
+    }
+
+    async function inspectNextToken() {
+      const res = await fetch("/api/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: promptInput.value,
+          top_k: 8,
+          temperature: Number(tempSlider.value),
+          layer: Number(layerSelect.value || 0),
+          head: Number(headSelect.value || 0),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById("probsList").innerHTML = `<p style="color:#f87171">${data.detail}</p>`;
+        return;
+      }
+      lastCandidates = data.candidates;
+      const maxProb = Math.max(...data.candidates.map((c) => c.probability), 0.01);
+      document.getElementById("probsList").innerHTML = data.candidates.map((c, idx) => `
+        <div class="prob-row" data-idx="${idx}">
+          <div class="tok-label" title="${c.display_token}">${c.display_token}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${(c.probability / maxProb) * 100}%"></div></div>
+          <div class="pct">${(c.probability * 100).toFixed(1)}%</div>
+        </div>
+      `).join("");
+
+      document.querySelectorAll(".prob-row").forEach((row) => {
+        row.addEventListener("click", () => {
+          const cand = lastCandidates[Number(row.dataset.idx)];
+          promptInput.value += cand.token;
+          inspectNextToken();
+        });
+      });
+
+      renderHeatmap(data.tokens, data.attention);
+    }
+
+    function renderHeatmap(tokens, matrix) {
+      const wrap = document.getElementById("heatmapWrap");
+      if (!tokens || !tokens.length) {
+        wrap.innerHTML = "";
+        return;
+      }
+      const header = `<tr><th></th>${tokens.map((t) => `<th title="${t}">${t}</th>`).join("")}</tr>`;
+      const rows = matrix.map((row, r) => {
+        const cells = row.map((val, c) => {
+          if (c > r) {
+            return `<td style="background:#090d16;color:#334155">—</td>`;
+          }
+          const alpha = Math.min(1, Math.max(0.06, val));
+          const txt = val >= 0.15 ? val.toFixed(2) : "";
+          return `<td style="background:rgba(59,130,246,${alpha.toFixed(2)});color:${val > 0.45 ? "#fff" : "#cbd5e1"}" title="${val.toFixed(3)}">${txt}</td>`;
+        }).join("");
+        return `<tr><th title="${tokens[r]}">${tokens[r]}</th>${cells}</tr>`;
+      }).join("");
+      wrap.innerHTML = `<table class="heatmap">${header}${rows}</table>`;
+    }
+
+    async function generateText() {
+      const out = document.getElementById("generatedOutput");
+      out.textContent = "Generating...";
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: promptInput.value,
+          max_new_tokens: Number(maxTokSlider.value),
+          temperature: Number(tempSlider.value),
+          top_k: Number(topkSlider.value),
+          top_p: Number(toppSlider.value),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        out.innerHTML = `<span style="color:#f87171">${data.detail}</span>`;
+        return;
+      }
+      out.innerHTML = "";
+      const promptSpan = document.createElement("span");
+      promptSpan.textContent = data.prompt;
+      const newSpan = document.createElement("span");
+      newSpan.className = "new-text";
+      newSpan.textContent = data.continuation;
+      out.appendChild(promptSpan);
+      out.appendChild(newSpan);
+    }
+
+    document.getElementById("predictBtn").addEventListener("click", inspectNextToken);
+    document.getElementById("generateBtn").addEventListener("click", generateText);
+    document.getElementById("stepBtn").addEventListener("click", () => {
+      if (lastCandidates.length > 0) {
+        promptInput.value += lastCandidates[0].token;
+        inspectNextToken();
+      }
+    });
+    layerSelect.addEventListener("change", inspectNextToken);
+    headSelect.addEventListener("change", inspectNextToken);
+
+    loadInfo().then(inspectNextToken);
+  </script>
+</body>
+</html>

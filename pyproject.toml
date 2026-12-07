@@ -1,0 +1,9 @@
+[project]
+name = "transformer-next-token-prediction"
+version = "0.1.0"
+description = "From-scratch PyTorch decoder-only Transformer for next-token prediction."
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

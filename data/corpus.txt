@@ -1,0 +1,195 @@
+Transformer models have revolutionized natural language processing by replacing recurrent architectures with self-attention mechanisms.
+In a decoder-only transformer, next token prediction is the core training objective.
+Given a sequence of previous tokens, the model computes a probability distribution over the entire vocabulary to predict the next token.
+
+Every token in the input sequence is first mapped to a dense vector representation using a learned token embedding table.
+Because self-attention is permutation invariant, positional embeddings are added to encode the exact order of tokens in the sequence.
+The combined embeddings flow through a stack of transformer blocks, each containing masked multi-head self-attention and a position-wise feed-forward network.
+
+Masked self-attention ensures that the model remains strictly autoregressive during training and inference.
+A lower-triangular causal mask prevents position i from attending to any future position j where j is greater than i.
+Before applying softmax, masked entries in the attention score matrix are set to negative infinity so their attention weights become exactly zero.
+This causal constraint guarantees that predicting token t only depends on tokens zero through t minus one.
+
+Multi-head attention projects queries, keys, and values into multiple lower-dimensional subspaces in parallel.
+Each attention head can specialize in tracking different linguistic relationships, such as subject-verb agreement, local syntax, long-range coreference, or punctuation boundaries.
+The outputs of all heads are concatenated and passed through a linear output projection.
+
+Layer normalization stabilizes deep neural network training by normalizing activations across the embedding dimension.
+Modern GPT-style transformers use pre-layer normalization, applying normalization before both the self-attention sublayer and the feed-forward sublayer.
+Residual skip connections allow gradients to flow directly from the final loss back to early layers without vanishing.
+
+The feed-forward network expands the embedding dimension by a factor of four, applies a nonlinear activation function such as GELU, and projects back to the model dimension.
+Finally, a linear language modeling head maps the hidden states at each position to unnormalized logits over the vocabulary.
+Weight tying shares parameters between the input token embedding matrix and the output language modeling head, reducing parameter count and improving generalization.
+
+During training, cross-entropy loss compares the predicted logits at each position against the target next token.
+Lower cross-entropy loss corresponds to lower perplexity, which measures how surprised the model is by the true next token.
+An optimizer such as AdamW updates model weights using decoupled weight decay and adaptive learning rates.
+Learning rate warmup followed by cosine decay helps stabilize early optimization steps and settle into flat minima.
+
+During text generation, the model predicts the next token one step at a time in an autoregressive loop.
+Greedy decoding always selects the token with the highest probability, which is deterministic but can become repetitive.
+Temperature scaling divides the logits by a temperature parameter before softmax: lower temperatures sharpen the distribution, while higher temperatures increase diversity.
+Top-k sampling restricts selection to the k most probable candidate tokens, preventing unlikely tail tokens from corrupting generated text.
+Nucleus sampling, also known as top-p sampling, dynamically chooses the smallest set of tokens whose cumulative probability exceeds a threshold p.
+
+Tokenization bridges raw text strings and discrete integer token identifiers.
+Character-level tokenization treats every individual character as a token, resulting in a small vocabulary and zero out-of-vocabulary errors, though sequences become longer.
+Byte Pair Encoding, or BPE, starts with individual characters or bytes and iteratively merges the most frequent adjacent pairs into subword tokens.
+Subword tokenization balances vocabulary size and sequence length, allowing the model to represent common words as single tokens while breaking rare words into meaningful pieces.
+
+Artificial intelligence systems learn statistical patterns from large collections of text.
+When a language model reads a prompt such as "The transformer uses attention to", it assigns high probability to continuations like "predict", "process", "attend", or "model".
+Context windows determine the maximum number of tokens a model can attend to at once.
+If a prompt exceeds the context length, the sliding window keeps only the most recent block size tokens.
+
+Let us examine how neural networks learn representations from data.
+A single linear layer performs an affine transformation of its input features followed by an optional bias term.
+Stacking linear layers without nonlinearities collapses into a single linear map, so activation functions like ReLU, GELU, and SiLU are essential.
+Backpropagation applies the chain rule of calculus to compute exact gradients with respect to every trainable parameter.
+Gradient clipping bounds the global norm of parameter gradients, protecting against sudden spikes during training.
+
+In machine learning workshops, students often build a miniature GPT model from scratch to demystify modern large language models.
+Writing causal self-attention in PyTorch clarifies how matrix multiplication of queries and keys produces an attention map.
+Scaling dot products by the inverse square root of the head dimension keeps softmax gradients well-behaved when dimensionality grows.
+Inspecting attention heatmaps reveals which earlier tokens each token relies on when making a prediction.
+
+Consider a simple example of next token prediction in practice.
+Suppose the input prompt is "Machine learning models learn from".
+After embedding each token and adding positional encodings, the transformer blocks refine each token representation with contextual information.
+At the final position, the hidden vector encodes the meaning of the entire prefix "Machine learning models learn from".
+Projecting this vector into vocabulary space yields logits for every possible next token.
+Applying softmax converts those logits into probabilities that sum to one, placing high mass on words like "data", "examples", "experience", and "patterns".
+
+Good software engineering practices make machine learning codebases reliable and reproducible.
+Setting random seeds ensures deterministic initialization and repeatable experiments.
+Separating configuration, tokenization, model architecture, training, and inference into clean modules makes code easier to test and maintain.
+Unit tests verify critical invariants, such as ensuring future tokens never influence past predictions through the causal mask.
+Checking tensor shapes across batches, sequence lengths, and embedding dimensions prevents subtle broadcasting bugs.
+
+Let us explore how attention works step by step.
+First, the input tensor of shape batch size by sequence length by embedding dimension is normalized.
+Second, a linear projection computes queries, keys, and values simultaneously.
+Third, the tensor is reshaped to separate multiple attention heads so each head processes a slice of the embedding dimension.
+Fourth, queries and transposed keys are multiplied to produce raw compatibility scores for every pair of tokens.
+Fifth, the causal mask sets upper-triangular future scores to negative infinity.
+Sixth, softmax turns scores along the last dimension into normalized attention weights.
+Seventh, dropout regularizes the attention weights during training.
+Eighth, multiplying attention weights by values produces a weighted summary for every token position.
+
+Why do transformers outperform recurrent neural networks on many sequence modeling tasks?
+Recurrent networks process tokens sequentially one step at a time, which limits parallelization across sequence positions during training.
+In addition, information from distant past tokens must pass through many sequential hidden state updates, making long-range dependencies harder to retain.
+By contrast, self-attention connects every pair of tokens in a constant number of operations, enabling full parallelization across all sequence positions during training.
+Every token can directly attend to relevant context anywhere within the context window.
+
+Evaluation is just as important as training when building language models.
+Splitting the corpus into a training set and a validation set detects overfitting early.
+If training loss continues to decrease while validation loss begins to rise, the model is memorizing training examples rather than generalizing.
+Regularization techniques such as dropout, weight decay, and early stopping help keep validation performance strong.
+Tracking perplexity on held-out validation text provides a quantitative measure of next token prediction quality.
+
+Interactive tools help students understand probability distributions over next tokens.
+When you type a partial sentence into a next-token predictor, you can inspect the top five or top ten candidate tokens along with their exact probabilities.
+Adjusting the temperature slider changes how confident or creative the sampling distribution becomes.
+Lowering temperature toward zero concentrates nearly all probability mass on the top candidate.
+Raising temperature above one flattens the distribution, giving less common continuations a higher chance of being sampled.
+
+Deep learning frameworks like PyTorch provide automatic differentiation and tensor operations that run efficiently on both CPUs and GPUs.
+Using clean tensor abstractions lets researchers prototype new architectures quickly.
+Saving model checkpoints stores both the learned state dictionary and the model configuration so inference scripts can reconstruct the exact architecture later.
+Visualizing training curves confirms that loss decreases smoothly and converges as learning progresses.
+
+Let us review the core components of a transformer language model:
+1. Tokenization converts text into sequences of token IDs and decodes token IDs back into readable text.
+2. Token embeddings map each discrete ID to a continuous vector in embedding space.
+3. Positional embeddings inject sequence order information into each token vector.
+4. Transformer decoder blocks alternate between causal multi-head self-attention and feed-forward networks with residual connections and layer normalization.
+5. The language modeling head projects final hidden states to vocabulary logits for next token prediction.
+6. Autoregressive generation samples one token at a time and appends it to the context window to continue the text.
+
+By combining these building blocks cleanly in PyTorch, even a compact model trained on a laptop CPU demonstrates the exact mathematical principles powering modern generative AI systems.
+The transformer learns grammar, domain vocabulary, formatting structure, and contextual continuation solely from predicting the next token.
+Every advance in large language models builds directly on this simple yet powerful objective: given the past, predict what comes next.
+
+Question: What is next token prediction in a transformer?
+Answer: Next token prediction is the task of estimating the probability of the next token in a sequence given all preceding tokens. During training, the model processes a sequence of length T and predicts the shifted sequence at every position in parallel using causal masking.
+
+Question: Why is causal masking required in a decoder-only transformer?
+Answer: Without causal masking, a token at position t could attend to tokens at position t plus one or later, leaking the target answer into the representation. The causal mask enforces an autoregressive information flow from left to right.
+
+Question: How does scaled dot-product attention work?
+Answer: Scaled dot-product attention computes the dot product between query vectors and key vectors, divides by the square root of the head dimension, applies the causal mask, normalizes with softmax to obtain attention weights, and takes a weighted sum of value vectors.
+
+Question: What is the difference between temperature, top-k, and top-p sampling?
+Answer: Temperature rescales logits before softmax to control randomness. Top-k keeps only the k highest-probability tokens. Top-p, or nucleus sampling, keeps the smallest set of top tokens whose cumulative probability reaches p.
+
+Question: What does perplexity measure?
+Answer: Perplexity is the exponential of the average cross-entropy loss. A perplexity of one means the model predicts the exact next token with complete certainty, while higher values indicate greater uncertainty across the vocabulary.
+
+In a typical PyTorch implementation, the forward pass begins with input token IDs of shape batch size by sequence length.
+The token embedding layer looks up a vector of size n_embd for each token ID.
+The positional embedding layer looks up a vector for each position index from zero up to sequence length minus one.
+Adding these two tensors produces the initial hidden representation x of shape batch size by sequence length by n_embd.
+Dropout is applied to the combined embeddings to prevent co-adaptation of features.
+
+Each transformer block updates x using two residual sublayers.
+First, x equals x plus causal self-attention applied to layer norm of x.
+Second, x equals x plus the feed-forward network applied to layer norm of x.
+After passing through all transformer layers, a final layer normalization is applied to x.
+The language modeling head then projects the normalized hidden state to logits of shape batch size by sequence length by vocab size.
+
+When computing the training loss, logits are flattened across the batch and sequence dimensions into a two-dimensional tensor, and targets are flattened into a one-dimensional vector.
+Cross-entropy loss compares each logit vector against the ground-truth next token index.
+If the true token receives high predicted probability, the negative log-likelihood loss is small.
+If the true token receives low predicted probability, the loss is large, producing a stronger gradient update during backpropagation.
+
+Let us trace a concrete example of causal self-attention with four tokens: "The", "model", "predicts", "tokens".
+Token zero ("The") can only attend to token zero ("The").
+Token one ("model") can attend to token zero ("The") and token one ("model").
+Token two ("predicts") can attend to "The", "model", and "predicts".
+Token three ("tokens") can attend to all four tokens: "The", "model", "predicts", and "tokens".
+Notice how the visible region forms a lower triangle in the four-by-four attention matrix.
+Entries above the main diagonal are masked out with negative infinity before the softmax operation.
+
+Positional encoding gives the transformer a sense of word order.
+Without positional information, the sentence "The dog chased the cat" and "The cat chased the dog" would look identical to an unmasked set attention layer.
+Learned positional embeddings assign a distinct trainable vector to every slot up to the maximum block size.
+Sinusoidal positional encodings use sine and cosine waves of different frequencies so relative offsets can be expressed as linear transformations.
+Modern large language models also use rotary position embeddings, known as RoPE, which rotate query and key vectors in two-dimensional subspaces proportional to token position.
+
+Optimization dynamics play a crucial role in training neural language models.
+At step zero, weights are initialized randomly with small standard deviation, so the initial logits are nearly uniform across the vocabulary.
+For a vocabulary of size V, a uniform random guess has probability one over V for each token, giving an initial cross-entropy loss near the natural logarithm of V.
+As training progresses over hundreds of steps, the model first learns token frequencies, then local bigrams and common phrases, and eventually longer-range syntactic and semantic dependencies.
+
+Let us consider how byte pair encoding builds its vocabulary.
+Starting from a base alphabet of characters or UTF-8 bytes, BPE counts all adjacent pairs of symbols in the training text.
+The most frequent adjacent pair is merged into a brand new symbol and added to the vocabulary.
+This merge step repeats until the target vocabulary size is reached.
+For instance, frequent pairs like "th" and "e" quickly merge into "the", and common suffixes like "ing", "tion", and "ed" become single tokens.
+When encoding unseen text, the tokenizer applies the learned merge rules in the exact order they were discovered during training.
+
+In Python, writing clean data pipelines ensures fast and bug-free training.
+A dataset slices the tokenized corpus into overlapping or random contiguous chunks of length block size plus one.
+The input sequence x contains the first block size tokens, while the target sequence y contains the last block size tokens, shifted forward by one position.
+Thus, every single chunk of length block size provides block size separate next-token prediction supervision signals simultaneously!
+This parallel supervision is one of the greatest efficiency advantages of transformer training over recurrent models.
+
+Software demos make machine learning projects shine during presentations.
+A command-line interface allows quick testing with custom prompts, sampling temperature, top-k filtering, and generation length.
+A web playground backed by FastAPI lets users interactively type a prefix, watch the top predicted next tokens update in real time, and inspect bar charts of token probabilities alongside attention heatmaps.
+Automated unit tests built with pytest verify that tokenizer round-trips preserve text, causal masks block future leakage, model outputs match expected tensor shapes, and training reduces loss over steps.
+
+Let us also include a few clear domain examples to help the model learn natural completions:
+The transformer architecture uses self-attention to model relationships between tokens.
+Next token prediction trains a language model to predict the future from the past.
+PyTorch computes gradients automatically using backpropagation through the computation graph.
+Cross-entropy loss measures how well predicted probabilities match the target token.
+AdamW optimizes neural network parameters with weight decay and adaptive moments.
+Attention weights sum to one across all allowed preceding token positions.
+Residual connections preserve gradient flow across deep transformer stacks.
+Layer normalization stabilizes activations before each attention and feed-forward block.
+Temperature controls the creativity and sharpness of next-token sampling.
+Top-k and top-p sampling filter out low-probability noise during text generation.
